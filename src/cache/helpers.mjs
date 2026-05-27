@@ -1,6 +1,6 @@
 // @ts-check
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { extname } from "node:path";
 import { filenameMatchesPattern } from "#graph-utl/match-facade.mjs";
 
@@ -24,6 +24,8 @@ function hash(pString) {
 // runs in a long running process (e.g. when used as a library).
 /** @type {Map<string, string>} */
 const HASHES_CACHE = new Map();
+/** @type {Map<string, {size: number, mtimeMs: number} | null>} */
+const STATS_CACHE = new Map();
 
 /**
  * @param {string} pFileName
@@ -42,6 +44,33 @@ export function getFileHashSync(pFileName) {
   }
   HASHES_CACHE.set(pFileName, lHashedFileName);
   return lHashedFileName;
+}
+
+/**
+ * Returns the {size, mtimeMs} pair for a file, or null when the file can't be
+ * stat'd. Memoised for the lifetime of the process so the partition pass and
+ * the cache-write pass don't double-stat.
+ *
+ * mtimeMs is floored to whole milliseconds (Node returns sub-ms precision on
+ * some filesystems but cache write serialises through JSON.stringify which
+ * rounds anyway).
+ *
+ * @param {string} pFileName
+ * @returns {{size: number, mtimeMs: number} | null}
+ */
+export function getFileStatSync(pFileName) {
+  if (STATS_CACHE.has(pFileName)) {
+    return STATS_CACHE.get(pFileName) ?? null;
+  }
+  let lStat = null;
+  try {
+    const lRaw = statSync(pFileName);
+    lStat = { size: lRaw.size, mtimeMs: Math.floor(lRaw.mtimeMs) };
+  } catch {
+    // leave lStat as null
+  }
+  STATS_CACHE.set(pFileName, lStat);
+  return lStat;
 }
 
 /**

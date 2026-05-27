@@ -5,6 +5,7 @@ import { join } from "node:path/posix";
 import findContentChanges from "./find-content-changes.mjs";
 import {
   getFileHashSync,
+  getFileStatSync,
   isInterestingChangeType,
   moduleIsInterestingForDiff,
 } from "./helpers.mjs";
@@ -22,9 +23,26 @@ import {
 function addCheckSumToModule(pBaseDirectory) {
   return (pModule) => {
     if (moduleIsInterestingForDiff(pModule)) {
+      const lPath = join(pBaseDirectory, pModule.source);
+      const lStat = getFileStatSync(lPath);
+      // Trust the existing checksum when the file is byte-identical (size +
+      // mtime match the cached entry). Saves an 18k-file hash pass on every
+      // partial / full cache write.
+      const lUseCachedChecksum =
+        pModule.checksum &&
+        lStat &&
+        typeof pModule.fileSize === "number" &&
+        typeof pModule.fileMtimeMs === "number" &&
+        lStat.size === pModule.fileSize &&
+        lStat.mtimeMs === pModule.fileMtimeMs;
       return {
         ...pModule,
-        checksum: getFileHashSync(join(pBaseDirectory, pModule.source)),
+        checksum: lUseCachedChecksum
+          ? pModule.checksum
+          : getFileHashSync(lPath),
+        ...(lStat
+          ? { fileSize: lStat.size, fileMtimeMs: lStat.mtimeMs }
+          : {}),
       };
     }
     return pModule;

@@ -164,6 +164,18 @@ export interface IModule {
    * is 'content'.
    */
   checksum?: string;
+  /**
+   * size of the file on disk in bytes, captured when the cache entry was
+   * written. Paired with fileMtimeMs to enable a stat-first fast path that
+   * skips re-hashing unchanged files on subsequent runs. Only populated by
+   * the 'content' cache strategy.
+   */
+  fileSize?: number;
+  /**
+   * mtime of the file in whole milliseconds, captured when the cache entry
+   * was written. See fileSize.
+   */
+  fileMtimeMs?: number;
 }
 
 export interface IDependency {

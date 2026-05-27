@@ -1,6 +1,21 @@
 import { deepEqual, equal } from "node:assert/strict";
 import ContentStrategy from "#cache/content-strategy.mjs";
 
+/**
+ * Removes the mtime/size telemetry that the mtime fast path adds to every
+ * cached module. Tests built around fixture files cannot pin specific values
+ * (mtimes vary per checkout); stripping them keeps the existing assertions
+ * focused on what they're actually testing.
+ */
+function stripFileMetadata(pCruiseResult) {
+  return {
+    ...pCruiseResult,
+    modules: pCruiseResult.modules.map(
+      ({ fileSize, fileMtimeMs, ...pRest }) => pRest,
+    ),
+  };
+}
+
 const INTERESTING_EXTENSIONS = new Set([".aap", ".noot", ".mies"]);
 const INTERESTING_CHANGE_TYPES = new Set([
   "added",
@@ -334,9 +349,11 @@ describe("[U] cache/content-strategy - prepareRevisionDataForSaving", () => {
     };
 
     deepEqual(
-      new ContentStrategy().prepareRevisionDataForSaving(
-        lEmptyCruiseResult,
-        lEmptyRevisionData,
+      stripFileMetadata(
+        new ContentStrategy().prepareRevisionDataForSaving(
+          lEmptyCruiseResult,
+          lEmptyRevisionData,
+        ),
       ),
       lExpectedCruiseResult,
     );
@@ -423,9 +440,11 @@ describe("[U] cache/content-strategy - prepareRevisionDataForSaving", () => {
     };
 
     deepEqual(
-      new ContentStrategy().prepareRevisionDataForSaving(
-        lCruiseResult,
-        lRevisionData,
+      stripFileMetadata(
+        new ContentStrategy().prepareRevisionDataForSaving(
+          lCruiseResult,
+          lRevisionData,
+        ),
       ),
       lExpectedCruiseResult,
     );
