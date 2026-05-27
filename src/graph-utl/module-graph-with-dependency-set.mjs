@@ -1,18 +1,29 @@
 export default class ModuleGraphWithDependencySet {
-  /** @type {Array<{source: string, dependencies: Set<string>}>} */
-  #modulesWithDependencySet;
+  /** @type {Map<string, string[]>} */
+  #reverseIndex;
   /**
-   * Creates a module graph optimized for querying dependents
+   * Creates a module graph optimized for querying dependents.
+   *
+   * Builds a reverse adjacency index once in O(V+E) so getDependents is O(1)
+   * per query. The previous implementation linear-scanned every module for
+   * every lookup, making the overall dependents pass O(V*E) and a significant
+   * bottleneck on large graphs (e.g. ~7s for 21k modules / 71k edges).
+   *
    * @constructor
    * @param {import("../../types/dependency-cruiser.mjs").IModule[]} pModules
    */
   constructor(pModules) {
-    this.#modulesWithDependencySet = pModules.map((pModule) => ({
-      source: pModule.source,
-      dependencies: new Set(
-        pModule.dependencies.map((pDependency) => pDependency.resolved),
-      ),
-    }));
+    this.#reverseIndex = new Map();
+    for (const lModule of pModules) {
+      for (const lDependency of lModule.dependencies) {
+        let lDependents = this.#reverseIndex.get(lDependency.resolved);
+        if (!lDependents) {
+          lDependents = [];
+          this.#reverseIndex.set(lDependency.resolved, lDependents);
+        }
+        lDependents.push(lModule.source);
+      }
+    }
   }
 
   /**
@@ -22,9 +33,7 @@ export default class ModuleGraphWithDependencySet {
    * @returns {boolean}
    */
   moduleHasDependents(pModule) {
-    return this.#modulesWithDependencySet.some(({ dependencies }) =>
-      dependencies.has(pModule.source),
-    );
+    return this.#reverseIndex.has(pModule.source);
   }
 
   /**
@@ -34,8 +43,6 @@ export default class ModuleGraphWithDependencySet {
    * @returns {Array<string>}
    */
   getDependents(pModule) {
-    return this.#modulesWithDependencySet
-      .filter(({ dependencies }) => dependencies.has(pModule.source))
-      .map(({ source }) => source);
+    return this.#reverseIndex.get(pModule.source) ?? [];
   }
 }
