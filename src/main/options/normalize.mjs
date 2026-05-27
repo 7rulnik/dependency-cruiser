@@ -165,6 +165,7 @@ function normalizeCacheOptions(pCacheOptions) {
   return {
     folder: DEFAULT_CACHE_FOLDER,
     strategy: DEFAULT_CACHE_STRATEGY,
+    reuse: "all",
     ...lNormalizedCacheOptions,
   };
 }

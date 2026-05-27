@@ -27,6 +27,8 @@ export default async function cruise(
     pFileAndDirectoryArray,
   );
   let lCache = null;
+  /** @type {Map<string, import("../../types/dependency-cruiser.mjs").IModule>=} */
+  let lReusableModules;
 
   if (lCruiseOptions.cache) {
     bus.summary(
@@ -38,12 +40,23 @@ export default async function cruise(
     lCache = new Cache(
       lCruiseOptions.cache.strategy,
       lCruiseOptions.cache.compress,
+      lCruiseOptions.cache.reuse,
     );
     const lCachedResults = await lCache.read(lCruiseOptions.cache.folder);
 
-    if (await lCache.canServeFromCache(lCruiseOptions, lCachedResults)) {
+    const lHit = await lCache.resolveCacheHit(lCruiseOptions, lCachedResults);
+    if (lHit.kind === "full") {
       bus.summary("report: from cache", c(8));
       return await reportWrap(lCachedResults, lCruiseOptions);
+    }
+    if (lHit.kind === "partial") {
+      lReusableModules = new Map(
+        lHit.reusable.map((pModule) => [pModule.source, pModule]),
+      );
+      bus.summary(
+        `cache: partial reuse (${lReusableModules.size} modules)`,
+        c(2),
+      );
     }
   }
 
@@ -90,6 +103,7 @@ export default async function cruise(
     lCruiseOptions,
     lNormalizedResolveOptions,
     pTranspileOptions,
+    lReusableModules,
   );
 
   bus.summary("analyze", c(7));

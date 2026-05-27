@@ -35,22 +35,36 @@ const EMPTY_CACHE = {
 // see ./cache-rationales.md#cache-format-versioning for rationale & bump instructions
 const CACHE_FORMAT_VERSION = 16.2;
 
+/**
+ * @typedef {'all' | 'partial'} cacheReuseMode
+ */
+
+/**
+ * @typedef {{ kind: 'full' }
+ *   | { kind: 'partial', reusable: import('../../types/dependency-cruiser.mjs').IModule[] }
+ *   | { kind: 'miss' }} CacheHit
+ */
+
 export default class Cache {
   /** @type {(IRevisionData | null)=} */
   #revisionData;
   #cacheStrategy;
   #compress;
+  /** @type {cacheReuseMode} */
+  #reuseMode;
   /**
    * @param {cacheStrategyType=} pCacheStrategy
    * @param {boolean=} pCompress
+   * @param {cacheReuseMode=} pReuseMode
    */
-  constructor(pCacheStrategy, pCompress) {
+  constructor(pCacheStrategy, pCompress, pReuseMode) {
     this.#revisionData = null;
     this.#cacheStrategy =
       pCacheStrategy === "content"
         ? new ContentStrategy()
         : new MetadataStrategy();
     this.#compress = pCompress ?? false;
+    this.#reuseMode = pReuseMode ?? "all";
   }
   /**
    *
@@ -62,6 +76,51 @@ export default class Cache {
       (pCachedCruiseResult?.revisionData?.cacheFormatVersion ?? 1) >=
       CACHE_FORMAT_VERSION
     );
+  }
+
+  /**
+   * Resolve a cache hit kind: full reuse, partial reuse (with reusable modules)
+   * or miss. Partial reuse requires `cache.reuse: 'partial'`, the content
+   * strategy and otherwise-compatible options. On miss/partial the freshly
+   * computed revisionData is cached on the instance so write() picks it up.
+   *
+   * @param {IStrictCruiseOptions} pCruiseOptions
+   * @param {ICruiseResult} pCachedCruiseResult
+   * @returns {Promise<CacheHit>}
+   */
+  async resolveCacheHit(pCruiseOptions, pCachedCruiseResult) {
+    const lFull = await this.canServeFromCache(
+      pCruiseOptions,
+      pCachedCruiseResult,
+    );
+    if (lFull) {
+      return { kind: "full" };
+    }
+    if (
+      this.#reuseMode !== "partial" ||
+      pCruiseOptions.cache?.strategy !== "content" ||
+      !this.cacheFormatVersionCompatible(pCachedCruiseResult) ||
+      !optionsAreCompatible(
+        pCachedCruiseResult.summary.optionsUsed,
+        pCruiseOptions,
+      )
+    ) {
+      return { kind: "miss" };
+    }
+    const lPartition = this.#cacheStrategy.partitionCache(
+      ".",
+      pCachedCruiseResult,
+      pCruiseOptions,
+      {
+        extensions: new Set(
+          scannableExtensions.concat(pCruiseOptions.extraExtensionsToScan),
+        ),
+      },
+    );
+    if (lPartition.reusable.length === 0) {
+      return { kind: "miss" };
+    }
+    return { kind: "partial", reusable: lPartition.reusable };
   }
 
   /**

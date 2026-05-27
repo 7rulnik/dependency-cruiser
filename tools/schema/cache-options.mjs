@@ -23,6 +23,17 @@ export default {
             "Defaults to false.",
           default: false,
         },
+        reuse: {
+          type: "string",
+          enum: ["all", "partial"],
+          description:
+            "How to reuse a stale cache when its revision data doesn't fully\n" +
+            "match: 'all' (default) discards on any difference; 'partial' keeps\n" +
+            "the cached modules whose content and transitive resolution didn't\n" +
+            "change and only re-extracts the dirty ones. Requires the 'content'\n" +
+            "strategy.",
+          default: "all",
+        },
       },
     },
     ...cacheStrategyType.definitions,

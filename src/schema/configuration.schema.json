@@ -1196,6 +1196,12 @@
           "type": "boolean",
           "description": "Whether to compress the cache or not\nSetting this to true will adds a few ms to the execution time, but\ntypically reduces the cache size by 80-90%.\n\nDefaults to false.",
           "default": false
+        },
+        "reuse": {
+          "type": "string",
+          "enum": ["all", "partial"],
+          "description": "How to reuse a stale cache when its revision data doesn't fully\nmatch: 'all' (default) discards on any difference; 'partial' keeps\nthe cached modules whose content and transitive resolution didn't\nchange and only re-extracts the dirty ones. Requires the 'content'\nstrategy.",
+          "default": "all"
         }
       }
     },

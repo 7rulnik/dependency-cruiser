@@ -17,10 +17,14 @@ function extractRecursive(
   pDepth,
   pResolveOptions,
   pTranspileOptions,
+  pReusableModules,
 ) {
   pVisited.add(pFileName);
-  const lDependencies =
-    pCruiseOptions.maxDepth <= 0 || pDepth < pCruiseOptions.maxDepth
+
+  const lCachedModule = pReusableModules?.get(pFileName);
+  const lDependencies = lCachedModule
+    ? lCachedModule.dependencies
+    : pCruiseOptions.maxDepth <= 0 || pDepth < pCruiseOptions.maxDepth
       ? extractDependencies(
           pFileName,
           pCruiseOptions,
@@ -29,7 +33,7 @@ function extractRecursive(
         )
       : [];
   const lReturnValue = [
-    {
+    lCachedModule ?? {
       source: pFileName,
       ...(pCruiseOptions.experimentalStats
         ? {
@@ -55,6 +59,7 @@ function extractRecursive(
           pDepth + 1,
           pResolveOptions,
           pTranspileOptions,
+          pReusableModules,
         ),
       );
     }
@@ -67,6 +72,7 @@ function extractFileDirectoryArray(
   pCruiseOptions,
   pResolveOptions,
   pTranspileOptions,
+  pReusableModules,
 ) {
   let lVisited = new Set();
 
@@ -88,6 +94,7 @@ function extractFileDirectoryArray(
           0,
           pResolveOptions,
           pTranspileOptions,
+          pReusableModules,
         ),
       );
     }
@@ -135,10 +142,15 @@ function removeExcludedDynamicDependencies(pModule, pExclude) {
  * Recursively runs through the modules matching the pFileDirectoryArray and
  * returns an array of all the modules it finds that way.
  *
+ * When pReusableModules is provided, files that appear in the map skip parsing
+ * and resolution and reuse their cached IModule. Their cached dependencies are
+ * still walked, so transitively reachable dirty files get re-extracted.
+ *
  * @param {string[]} pFileDirectoryArray
  * @param {IStrictCruiseOptions} pCruiseOptions
  * @param {IResolveOptions} pResolveOptions
  * @param {ITranspileOptions} pTranspileOptions
+ * @param {Map<string, IModule>=} pReusableModules
  * @returns {Partial<IModule[]>}
  */
 export default function extract(
@@ -146,6 +158,7 @@ export default function extract(
   pCruiseOptions,
   pResolveOptions,
   pTranspileOptions,
+  pReusableModules,
 ) {
   clearCaches();
 
@@ -154,6 +167,7 @@ export default function extract(
     pCruiseOptions,
     pResolveOptions,
     pTranspileOptions,
+    pReusableModules,
   )
     .reduce(complete, [])
     .map((pModule) =>

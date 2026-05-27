@@ -3,11 +3,16 @@
 import { isDeepStrictEqual } from "node:util";
 import { join } from "node:path/posix";
 import findContentChanges from "./find-content-changes.mjs";
+import partitionCache from "./partition-cache.mjs";
 import {
   getFileHashSync,
   isInterestingChangeType,
   moduleIsInterestingForDiff,
 } from "./helpers.mjs";
+
+/**
+ * @import { ICachePartition } from "./partition-cache.mjs"
+ */
 
 /**
  * @import { IModule, IRevisionChange, IRevisionData, ICruiseResult } from "../../types/dependency-cruiser.mjs"
@@ -97,6 +102,28 @@ export default class ContentStrategy {
         pNewRevisionData.changes,
       ),
     );
+  }
+
+  /**
+   * Partitions a cached cruise result against the current file system into
+   * reusable / dirty / added buckets. Enables partial cache reuse instead of
+   * the default all-or-nothing semantics. See partition-cache.mjs for rules.
+   *
+   * @param {string} pDirectory
+   * @param {ICruiseResult} pCachedCruiseResult
+   * @param {IStrictCruiseOptions} pCruiseOptions
+   * @param {Object} pOptions
+   * @param {Set<string>} pOptions.extensions
+   * @param {string=} pOptions.baseDir
+   * @returns {ICachePartition}
+   */
+  partitionCache(pDirectory, pCachedCruiseResult, pCruiseOptions, pOptions) {
+    return partitionCache(pDirectory, pCachedCruiseResult, {
+      baseDir: pOptions.baseDir ?? process.cwd(),
+      extensions: pOptions.extensions,
+      includeOnly: pCruiseOptions.includeOnly,
+      exclude: pCruiseOptions.exclude,
+    });
   }
 
   /**

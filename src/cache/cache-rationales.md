@@ -32,6 +32,30 @@ zlib functions need to be promisified before they can be used in promises, which
 will add the to the execution time as well. As sync or async doesn't _really_ matter
 for the cli, we're using the sync version.
        
+# cache reuse mode (partial reuse)
+
+By default the cache is _all-or-nothing_: any change in tracked-file checksums
+or in cache-dirty options invalidates the entire cache and forces a fresh
+cruise. This keeps the equality check trivial and the saved cruise result
+trivially correct.
+
+For monorepos where a master cache is restored to feature branches in CI, this
+is usually a 0% hit rate: a handful of routine commits (generated files, CI
+markers, single bug fixes) always perturb a few of the tens of thousands of
+tracked files. The unchanged ~99% of the graph gets re-cruised for nothing.
+
+The `cache.reuse: "partial"` option keeps reusable cached modules (matching
+content checksum + no transitive-resolution staleness) and only re-extracts
+the dirty ones. Constraints:
+
+- requires the `content` strategy (metadata strategy has no per-module
+  checksum)
+- requires options to be compatible (same gate as full reuse)
+- a cached module is dropped if any of its previously-resolved project
+  dependencies got deleted/renamed — its importers must re-resolve to pick up
+  the new graph shape. One-hop propagation is sufficient: dirty modules
+  re-extract from scratch, which re-discovers their (possibly new) imports.
+
 # cache dirty considerations
 
 ## command line options

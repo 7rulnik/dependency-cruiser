@@ -274,6 +274,83 @@ describe("[I] cache/cache - canServeFromCache", () => {
   });
 });
 
+describe("[I] cache/cache - resolveCacheHit (partial reuse)", () => {
+  const EMPTY_SHA1 = "2jmj7l5rSw0yVb/vlWAYkK/YBwk=";
+  const lBaseDirectory = "test/cache/__mocks__/find-content-changes/unmodified";
+
+  /** @returns {import("../../types/cruise-result.mjs").ICruiseResult} */
+  function buildCachedResult() {
+    return {
+      modules: [
+        {
+          source: "in-folder-as-well-unmodified.js",
+          checksum: EMPTY_SHA1,
+          dependencies: [],
+        },
+        {
+          source: "ghost.js",
+          checksum: "stale-hash",
+          dependencies: [],
+        },
+      ],
+      summary: {
+        optionsUsed: {
+          args: "in-folder-as-well-unmodified.js",
+          cache: {
+            folder: "irrelevant",
+            strategy: "content",
+            reuse: "partial",
+          },
+        },
+      },
+      revisionData: { cacheFormatVersion: 16.2, SHA1: "x", changes: [] },
+    };
+  }
+
+  /** @returns {import("../../types/options.mjs").IStrictCruiseOptions} */
+  function buildOptions() {
+    return {
+      args: "in-folder-as-well-unmodified.js",
+      cache: {
+        folder: "irrelevant",
+        strategy: "content",
+        reuse: "partial",
+      },
+      baseDir: lBaseDirectory,
+      exclude: {},
+      includeOnly: {},
+      extraExtensionsToScan: [],
+    };
+  }
+
+  it("returns miss when reuse mode is 'all' (default)", async () => {
+    const lCache = new Cache("content", false, "all");
+    const lHit = await lCache.resolveCacheHit(
+      buildOptions(),
+      buildCachedResult(),
+    );
+    equal(lHit.kind, "miss");
+  });
+
+  it("returns partial when reuse mode is 'partial' and at least one module is reusable", async () => {
+    const lCache = new Cache("content", false, "partial");
+    const lCwd = process.cwd();
+    try {
+      process.chdir(lBaseDirectory);
+      const lHit = await lCache.resolveCacheHit(
+        { ...buildOptions(), baseDir: "." },
+        buildCachedResult(),
+      );
+      equal(lHit.kind, "partial");
+      equal(lHit.reusable.length, 1);
+      equal(lHit.reusable[0].source, "in-folder-as-well-unmodified.js");
+    } finally {
+      process.chdir(lCwd);
+    }
+  });
+
+});
+
 describe("[I] cache/cache - compression", () => {
   before("remove __outputs__ folder", () => {
     rmSync(OUTPUTS_FOLDER, { recursive: true, force: true });

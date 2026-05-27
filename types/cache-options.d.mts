@@ -28,4 +28,17 @@ export interface ICacheOptions {
    * Defaults to false.
    */
   compress: boolean;
+  /**
+   * How to reuse a stale cache when its revision data doesn't fully match:
+   * - 'all': all-or-nothing (default). Any difference discards the cache.
+   * - 'partial': only invalidate the modules whose content (or transitive
+   *   resolution) changed; reuse the rest. Requires the 'content' strategy.
+   *
+   * 'partial' is useful for monorepo CIs that restore a master cache to feature
+   * branches, where routine commits perturb a handful of tracked files but
+   * leave most of the graph intact.
+   *
+   * Defaults to 'all'.
+   */
+  reuse?: "all" | "partial";
 }

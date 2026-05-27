@@ -145,6 +145,7 @@ describe("[I] normalize cache options", () => {
     deepEqual(normalizeCruiseOptions({ cache: true }).cache, {
       folder: "node_modules/.cache/dependency-cruiser",
       strategy: "metadata",
+      reuse: "all",
     });
   });
   it("normalizes cache options into an object - string", () => {
@@ -153,6 +154,7 @@ describe("[I] normalize cache options", () => {
       {
         folder: "some/alternate/folder",
         strategy: "metadata",
+        reuse: "all",
       },
     );
   });
@@ -160,6 +162,7 @@ describe("[I] normalize cache options", () => {
     deepEqual(normalizeCruiseOptions({ cache: {} }).cache, {
       folder: "node_modules/.cache/dependency-cruiser",
       strategy: "metadata",
+      reuse: "all",
     });
   });
 
@@ -169,6 +172,7 @@ describe("[I] normalize cache options", () => {
       {
         folder: "node_modules/.cache/dependency-cruiser",
         strategy: "content",
+        reuse: "all",
       },
     );
   });
@@ -180,6 +184,7 @@ describe("[I] normalize cache options", () => {
       {
         folder: "some/alternate/folder",
         strategy: "metadata",
+        reuse: "all",
       },
     );
   });
