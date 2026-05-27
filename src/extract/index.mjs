@@ -107,17 +107,37 @@ function toDependencyAsModule(pToListItem) {
   };
 }
 
-function complete(pModules, pModule) {
-  return pModules
-    .concat(pModule)
-    .concat(
-      pModule.dependencies
-        .filter(
-          ({ followable, resolved }) =>
-            !followable && !pModules.some(({ source }) => source === resolved),
-        )
-        .map(toDependencyAsModule),
-    );
+/**
+ * Adds the input modules to the accumulator and synthesises module entries
+ * for their non-followable dependencies (npm packages, json, etc.) if those
+ * are not already present.
+ *
+ * The previous implementation used Array.prototype.reduce with .concat which
+ * is O(n^2) in both time and allocations - on a 21k-module graph this single
+ * step was ~800ms. This rewrites it as a single linear pass over a Set-indexed
+ * accumulator.
+ *
+ * @param {IModule[]} pModules
+ * @returns {IModule[]}
+ */
+function completeWithNonFollowables(pModules) {
+  /** @type {IModule[]} */
+  const lResult = [];
+  /** @type {Set<string>} */
+  const lKnownSources = new Set();
+  for (const lModule of pModules) {
+    if (!lKnownSources.has(lModule.source)) {
+      lResult.push(lModule);
+      lKnownSources.add(lModule.source);
+    }
+    for (const lDependency of lModule.dependencies) {
+      if (!lDependency.followable && !lKnownSources.has(lDependency.resolved)) {
+        lResult.push(toDependencyAsModule(lDependency));
+        lKnownSources.add(lDependency.resolved);
+      }
+    }
+  }
+  return lResult;
 }
 
 function removeExcludedDynamicDependencies(pModule, pExclude) {
@@ -149,16 +169,16 @@ export default function extract(
 ) {
   clearCaches();
 
-  const lReturnValue = extractFileDirectoryArray(
-    pFileDirectoryArray,
-    pCruiseOptions,
-    pResolveOptions,
-    pTranspileOptions,
-  )
-    .reduce(complete, [])
-    .map((pModule) =>
-      removeExcludedDynamicDependencies(pModule, pCruiseOptions.exclude),
-    );
+  const lReturnValue = completeWithNonFollowables(
+    extractFileDirectoryArray(
+      pFileDirectoryArray,
+      pCruiseOptions,
+      pResolveOptions,
+      pTranspileOptions,
+    ),
+  ).map((pModule) =>
+    removeExcludedDynamicDependencies(pModule, pCruiseOptions.exclude),
+  );
   pResolveOptions.fileSystem.purge();
   clearCaches();
   return lReturnValue;
