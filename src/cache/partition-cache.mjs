@@ -17,10 +17,17 @@ import findAllFiles from "#utl/find-all-files.mjs";
  */
 
 /**
+ * @import { IRevisionChange } from "../../types/dependency-cruiser.mjs"
+ */
+
+/**
  * @typedef {Object} ICachePartition
  * @property {IModule[]} reusable cached modules that are safe to reuse as-is
  * @property {string[]} dirty cached source paths that need re-extraction
  * @property {string[]} added file paths present on disk but absent from the cache
+ * @property {IRevisionChange[]} changes revision-change list equivalent to
+ *   findContentChanges output; lets callers reuse the single fs walk + hash
+ *   pass for both partitioning and revision-data bookkeeping.
  */
 
 /**
@@ -80,6 +87,8 @@ export default function partitionCache(
 	bus.debug("cache: partition: classify cached modules");
 	const lReusable = [];
 	const lDirty = [];
+	/** @type {IRevisionChange[]} */
+	const lChanges = [];
 
 	for (const lModule of pCachedCruiseResult.modules) {
 		if (!moduleIsInterestingForDiff(lModule)) {
@@ -87,6 +96,7 @@ export default function partitionCache(
 			continue;
 		}
 		if (lDeletedSources.has(lModule.source)) {
+			lChanges.push({ name: lModule.source, type: "deleted" });
 			continue;
 		}
 		const lCurrentHash = getFileHashSync(
@@ -94,6 +104,11 @@ export default function partitionCache(
 		);
 		if (lCurrentHash !== lModule.checksum) {
 			lDirty.push(lModule.source);
+			lChanges.push({
+				name: lModule.source,
+				type: "modified",
+				checksum: lCurrentHash,
+			});
 			continue;
 		}
 		const lHasStaleProjectDep = (lModule.dependencies ?? []).some(
@@ -101,6 +116,11 @@ export default function partitionCache(
 		);
 		if (lHasStaleProjectDep) {
 			lDirty.push(lModule.source);
+			lChanges.push({
+				name: lModule.source,
+				type: "modified",
+				checksum: lCurrentHash,
+			});
 			continue;
 		}
 		lReusable.push(lModule);
@@ -110,9 +130,19 @@ export default function partitionCache(
 	for (const lFile of lFileSet) {
 		if (!lCachedSources.has(lFile)) {
 			lAdded.push(lFile);
+			lChanges.push({
+				name: lFile,
+				type: "added",
+				checksum: getFileHashSync(join(pOptions.baseDir, lFile)),
+			});
 		}
 	}
 
 	bus.debug("cache: partition: done");
-	return { reusable: lReusable, dirty: lDirty, added: lAdded };
+	return {
+		reusable: lReusable,
+		dirty: lDirty,
+		added: lAdded,
+		changes: lChanges,
+	};
 }

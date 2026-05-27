@@ -34,6 +34,7 @@ describe("[U] cache/partition-cache - reusable / dirty / added", () => {
         ],
         dirty: [],
         added: [],
+        changes: [],
       },
     );
   });
@@ -62,6 +63,18 @@ describe("[U] cache/partition-cache - reusable / dirty / added", () => {
         reusable: [],
         dirty: ["in-folder-as-well-different-checksum.js"],
         added: ["in-folder-as-well-no-checksum.js"],
+        changes: [
+          {
+            name: "in-folder-as-well-different-checksum.js",
+            type: "modified",
+            checksum: EMPTY_SHA1,
+          },
+          {
+            name: "in-folder-as-well-no-checksum.js",
+            type: "added",
+            checksum: EMPTY_SHA1,
+          },
+        ],
       },
     );
   });
@@ -97,6 +110,14 @@ describe("[U] cache/partition-cache - reusable / dirty / added", () => {
         reusable: [],
         dirty: ["in-folder-as-well-unmodified.js"],
         added: [],
+        changes: [
+          {
+            name: "in-folder-as-well-unmodified.js",
+            type: "modified",
+            checksum: EMPTY_SHA1,
+          },
+          { name: "gone.js", type: "deleted" },
+        ],
       },
     );
   });
@@ -117,6 +138,13 @@ describe("[U] cache/partition-cache - reusable / dirty / added", () => {
         reusable: [],
         dirty: [],
         added: ["in-folder-as-well-unmodified.js"],
+        changes: [
+          {
+            name: "in-folder-as-well-unmodified.js",
+            type: "added",
+            checksum: EMPTY_SHA1,
+          },
+        ],
       },
     );
   });
@@ -147,6 +175,7 @@ describe("[U] cache/partition-cache - reusable / dirty / added", () => {
         ],
         dirty: [],
         added: [],
+        changes: [],
       },
     );
   });
@@ -185,6 +214,7 @@ describe("[U] cache/partition-cache - reusable / dirty / added", () => {
         ],
         dirty: [],
         added: [],
+        changes: [],
       },
     );
   });

@@ -89,38 +89,62 @@ export default class Cache {
    * @returns {Promise<CacheHit>}
    */
   async resolveCacheHit(pCruiseOptions, pCachedCruiseResult) {
+    // For partial-reuse + content strategy, partitionCache already does the
+    // filesystem walk + per-file hashing canServeFromCache would do. Derive
+    // full / partial / miss from a single pass to avoid walking the tree
+    // twice (which on a 22k-file selene repo was ~650ms wasted).
+    if (
+      this.#reuseMode === "partial" &&
+      pCruiseOptions.cache?.strategy === "content"
+    ) {
+      if (!this.cacheFormatVersionCompatible(pCachedCruiseResult)) {
+        return { kind: "miss" };
+      }
+      if (
+        !optionsAreCompatible(
+          pCachedCruiseResult.summary.optionsUsed,
+          pCruiseOptions,
+        )
+      ) {
+        return { kind: "miss" };
+      }
+      const lPartition = this.#cacheStrategy.partitionCache(
+        ".",
+        pCachedCruiseResult,
+        pCruiseOptions,
+        {
+          extensions: new Set(
+            scannableExtensions.concat(pCruiseOptions.extraExtensionsToScan),
+          ),
+        },
+      );
+      // Seed #revisionData so write() saves an updated cache without a third pass.
+      this.#revisionData = {
+        SHA1: "unknown-in-content-cache-strategy",
+        cacheFormatVersion: CACHE_FORMAT_VERSION,
+        changes: lPartition.changes,
+      };
+      const lHasDeletions = lPartition.changes.some(
+        (pChange) => pChange.type === "deleted",
+      );
+      if (
+        lPartition.dirty.length === 0 &&
+        lPartition.added.length === 0 &&
+        !lHasDeletions
+      ) {
+        return { kind: "full" };
+      }
+      if (lPartition.reusable.length === 0) {
+        return { kind: "miss" };
+      }
+      return { kind: "partial", reusable: lPartition.reusable };
+    }
+
     const lFull = await this.canServeFromCache(
       pCruiseOptions,
       pCachedCruiseResult,
     );
-    if (lFull) {
-      return { kind: "full" };
-    }
-    if (
-      this.#reuseMode !== "partial" ||
-      pCruiseOptions.cache?.strategy !== "content" ||
-      !this.cacheFormatVersionCompatible(pCachedCruiseResult) ||
-      !optionsAreCompatible(
-        pCachedCruiseResult.summary.optionsUsed,
-        pCruiseOptions,
-      )
-    ) {
-      return { kind: "miss" };
-    }
-    const lPartition = this.#cacheStrategy.partitionCache(
-      ".",
-      pCachedCruiseResult,
-      pCruiseOptions,
-      {
-        extensions: new Set(
-          scannableExtensions.concat(pCruiseOptions.extraExtensionsToScan),
-        ),
-      },
-    );
-    if (lPartition.reusable.length === 0) {
-      return { kind: "miss" };
-    }
-    return { kind: "partial", reusable: lPartition.reusable };
+    return lFull ? { kind: "full" } : { kind: "miss" };
   }
 
   /**
