@@ -19,12 +19,17 @@ divided by 1000_000 e.g.
 
 # cache compression
 
-## algorithm: brotli, min quality
-we landed on brotli with BROTLI_MIN_QUALITY because:
-- even with BROTLI_MIN_QUALITY it compresses better than gzip (regardless of compression level)
-- at BROTLI_MIN_QUALITY it's faster than gzip
-- BROTLI_MAX_QUALITY gives a bit better compression but is _much_ slower than even gzip
-       
+## algorithm: zstd (default level), with brotli readback for old caches
+zstd at the default level was picked because, on a representative 35MB cache:
+- it produces ~20% smaller output than brotli at BROTLI_MIN_QUALITY (2.05 MB vs 2.53 MB)
+- compress time is comparable (~23ms vs ~15ms)
+- decompress is ~2× faster (~9ms vs ~17ms) — which is what we pay on every cache hit
+
+Higher zstd levels squeeze more (lvl 9 reaches 1.49 MB) but spend 100ms+ to compress, not worth it for a per-run cost.
+
+The read path auto-detects the compression scheme from the file's first 4
+bytes (`28 b5 2f fd` = zstd Frame_Magic_Number; anything else falls through to
+brotli), so caches written by older dependency-cruiser versions keep working.
 
 ## sync vs async: sync
 In our situation the sync version is significantly faster than the async version + 

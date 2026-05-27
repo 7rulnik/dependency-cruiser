@@ -1,7 +1,7 @@
 import { deepEqual, equal } from "node:assert/strict";
 import { readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { brotliDecompressSync } from "node:zlib";
+import { zstdDecompressSync } from "node:zlib";
 import { describe } from "mocha";
 import Cache from "#cache/cache.mjs";
 
@@ -309,7 +309,7 @@ describe("[I] cache/cache - compression", () => {
     const lCompressedCacheContents = readFileSync(
       join(lCacheFolder, "cache.json"),
     );
-    const lCacheContentsString = brotliDecompressSync(
+    const lCacheContentsString = zstdDecompressSync(
       lCompressedCacheContents,
     ).toString("utf8");
     const lCacheContents = JSON.parse(lCacheContentsString);
