@@ -95,19 +95,13 @@ export default class Cache {
     // twice (which on a 22k-file selene repo was ~650ms wasted).
     if (
       this.#reuseMode === "partial" &&
-      pCruiseOptions.cache?.strategy === "content"
+      pCruiseOptions.cache?.strategy === "content" &&
+      this.cacheFormatVersionCompatible(pCachedCruiseResult) &&
+      optionsAreCompatible(
+        pCachedCruiseResult.summary.optionsUsed,
+        pCruiseOptions,
+      )
     ) {
-      if (!this.cacheFormatVersionCompatible(pCachedCruiseResult)) {
-        return { kind: "miss" };
-      }
-      if (
-        !optionsAreCompatible(
-          pCachedCruiseResult.summary.optionsUsed,
-          pCruiseOptions,
-        )
-      ) {
-        return { kind: "miss" };
-      }
       const lPartition = this.#cacheStrategy.partitionCache(
         ".",
         pCachedCruiseResult,
@@ -134,10 +128,9 @@ export default class Cache {
       ) {
         return { kind: "full" };
       }
-      if (lPartition.reusable.length === 0) {
-        return { kind: "miss" };
+      if (lPartition.reusable.length > 0) {
+        return { kind: "partial", reusable: lPartition.reusable };
       }
-      return { kind: "partial", reusable: lPartition.reusable };
     }
 
     const lFull = await this.canServeFromCache(
